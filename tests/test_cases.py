@@ -17,6 +17,10 @@ def run(conn):
     return lambda name: run_case(conn, load_case(ROOT / name), repeats=1)
 
 
+def scanned_tables(measurement):
+    return {n["Relation Name"] for n in measurement.nodes() if "Relation Name" in n}
+
+
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
 def test_fix_keeps_the_answer_and_reads_far_fewer_pages(conn, case):
     result = run_case(conn, case, repeats=1)
@@ -64,3 +68,25 @@ def test_postgres_rejects_text_compared_with_a_number(conn):
     """Oracle would silently apply TO_NUMBER(account_no) here."""
     with pytest.raises(psycopg.errors.UndefinedFunction):
         conn.execute("SELECT * FROM accounts WHERE account_no = 80000000143")
+
+
+def test_union_lets_each_branch_use_its_own_index(run):
+    result = run("04-or-versus-union")
+    assert result.before.index_names() == set()
+    assert {"accounts_no_ix", "customers_email_ix"} <= result.after.index_names()
+
+
+def test_union_all_would_repeat_a_row_matching_both_conditions(conn):
+    """Why the rewrite uses UNION: one account can match both searches."""
+    sql = """
+        SELECT account_id FROM accounts WHERE account_no = '00080000000143'
+        {} SELECT account_id FROM accounts WHERE customer_id = 786
+    """
+    once = conn.execute(sql.format("UNION")).fetchall()
+    assert len(conn.execute(sql.format("UNION ALL")).fetchall()) == len(once) + 1
+
+
+def test_bare_partition_key_reads_one_partition(run):
+    result = run("05-partition-pruning")
+    assert len(scanned_tables(result.before)) == 12
+    assert scanned_tables(result.after) == {"txn_part_202506"}

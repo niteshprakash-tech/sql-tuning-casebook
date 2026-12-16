@@ -6,13 +6,13 @@ The goal: ten slow-query cases that anyone can reproduce on PostgreSQL. Each cas
 has a setup script, the slow query, the fix, the `EXPLAIN` plan before and after,
 timings, and a note on how the same problem looks in Oracle.
 
-Cases (1-3 are ready; the rest are planned):
+Cases (1-5 are ready; the rest are planned):
 
 1. [Missing index](cases/01-missing-index/notes.md)
 2. [Function on an indexed column](cases/02-function-on-column/notes.md)
 3. [Implicit conversion](cases/03-implicit-conversion/notes.md)
-4. `OR` versus `UNION`
-5. Partition pruning
+4. [`OR` versus `UNION`](cases/04-or-versus-union/notes.md)
+5. [Partition pruning](cases/05-partition-pruning/notes.md)
 6. N+1 queries
 7. Join order
 8. Stale statistics

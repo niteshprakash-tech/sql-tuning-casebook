@@ -1,0 +1,1 @@
+-- No database change: the fix is to filter on the bare partition key.

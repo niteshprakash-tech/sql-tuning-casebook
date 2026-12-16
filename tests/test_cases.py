@@ -1,0 +1,66 @@
+"""Run the real cases and check that each plan changes for the reason given in its notes."""
+
+from decimal import Decimal
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from sql_tuning_casebook.runner import discover_cases, load_case, run_case
+
+ROOT = Path(__file__).parent.parent / "cases"
+CASES = discover_cases(ROOT)
+
+
+@pytest.fixture
+def run(conn):
+    return lambda name: run_case(conn, load_case(ROOT / name), repeats=1)
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
+def test_fix_keeps_the_answer_and_reads_far_fewer_pages(conn, case):
+    result = run_case(conn, case, repeats=1)
+    assert result.same_rows
+    assert result.before.plan["Actual Rows"] > 0  # an empty result would prove nothing
+    assert result.after.buffers < result.before.buffers / 3
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
+def test_notes_cover_problem_fix_and_oracle(case):
+    for heading in ("## Problem", "## Fix", "## In Oracle"):
+        assert heading in case.notes
+
+
+def test_missing_index_puts_both_filters_in_the_index_condition(run):
+    result = run("01-missing-index")
+    assert "Seq Scan" in result.before.node_types()
+    conditions = [n["Index Cond"] for n in result.after.nodes() if "Index Cond" in n]
+    assert len(conditions) == 1
+    assert "account_id" in conditions[0] and "txn_at" in conditions[0]
+
+
+def test_function_on_column_ignores_the_plain_index(run):
+    result = run("02-function-on-column")
+    assert result.before.index_names() == set()  # customers_email_ix exists but is unusable
+    assert result.after.index_names() == {"customers_email_lower_ix"}
+
+
+def test_implicit_conversion_is_applied_to_the_column(run):
+    result = run("03-implicit-conversion")
+    assert "(txn_id)::numeric" in result.before.plan["Filter"]
+    assert result.after.index_names() == {"transactions_pkey"}
+
+
+def test_decimal_bind_from_python_causes_the_conversion(conn):
+    """The case is not contrived: psycopg sends a Decimal as numeric."""
+    plan = "EXPLAIN (FORMAT JSON) SELECT * FROM transactions WHERE txn_id = %s"
+    slow = conn.execute(plan, [Decimal(12345)]).fetchone()[0][0]["Plan"]
+    fast = conn.execute(plan, [12345]).fetchone()[0][0]["Plan"]
+    assert slow["Node Type"] == "Seq Scan"
+    assert fast["Node Type"] == "Index Scan"
+
+
+def test_postgres_rejects_text_compared_with_a_number(conn):
+    """Oracle would silently apply TO_NUMBER(account_no) here."""
+    with pytest.raises(psycopg.errors.UndefinedFunction):
+        conn.execute("SELECT * FROM accounts WHERE account_no = 80000000143")

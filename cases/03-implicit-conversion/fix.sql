@@ -1,0 +1,1 @@
+-- No database change: the fix is to bind the value with the column's own type.

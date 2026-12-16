@@ -1,0 +1,1 @@
+-- Nothing to change: the primary key on txn_id already exists.

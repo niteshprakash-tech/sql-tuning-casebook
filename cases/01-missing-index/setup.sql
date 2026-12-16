@@ -1,0 +1,1 @@
+-- Nothing to change: the base schema has no index on transactions.account_id.

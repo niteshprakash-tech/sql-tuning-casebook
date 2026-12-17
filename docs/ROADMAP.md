@@ -10,4 +10,6 @@ Target completion: 2026-12-18
 - [x] Cases 6-7: N+1 queries, join order (with tests)
 - [x] Cases 8-10: stale statistics, leading-wildcard LIKE, deep pagination (with tests)
 - [x] CLI (`casebook list`, `casebook run`) and a Markdown before/after report
-- [ ] README: summary, quick start, sample output, layout, tests, why I built it
+- [x] README: summary, quick start, sample output, layout, tests, why I built it
+
+Status: complete

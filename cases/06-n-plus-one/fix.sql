@@ -1,0 +1,1 @@
+-- No database change: the fix is to fetch the names with a join.

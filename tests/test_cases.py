@@ -6,6 +6,7 @@ from pathlib import Path
 import psycopg
 import pytest
 
+from sql_tuning_casebook.data import SMALL
 from sql_tuning_casebook.runner import discover_cases, load_case, run_case
 
 ROOT = Path(__file__).parent.parent / "cases"
@@ -90,3 +91,33 @@ def test_bare_partition_key_reads_one_partition(run):
     result = run("05-partition-pruning")
     assert len(scanned_tables(result.before)) == 12
     assert scanned_tables(result.after) == {"txn_part_202506"}
+
+
+def nodes_of_type(measurement, node_type):
+    return [n for n in measurement.nodes() if n["Node Type"] == node_type]
+
+
+def test_n_plus_one_lookups_are_hidden_from_the_plan(run):
+    result = run("06-n-plus-one")
+    assert scanned_tables(result.before) == {"accounts"}  # customers is read, but not shown
+    assert scanned_tables(result.after) == {"accounts", "customers"}
+
+
+def test_n_plus_one_runs_one_lookup_per_row(conn):
+    case = load_case(ROOT / "06-n-plus-one")
+    conn.execute("SET LOCAL track_functions = 'pl'")
+    conn.execute(case.setup)
+    rows = conn.execute(case.before).fetchall()
+    calls = conn.execute(
+        "SELECT calls FROM pg_stat_xact_user_functions WHERE funcname = 'customer_name'"
+    ).fetchone()[0]
+    assert calls == len(rows) > 1000
+
+
+def test_flat_join_starts_from_the_selective_table(run):
+    result = run("07-join-order")
+    joined = [n["Actual Rows"] for n in nodes_of_type(result.before, "Hash Join")]
+    assert SMALL.transactions in joined  # every transaction is joined before the filter
+    assert all(n["Actual Rows"] < 100 for n in result.after.nodes())
+    first_scan = next(n for n in result.after.nodes() if "Relation Name" in n)
+    assert first_scan["Relation Name"] == "customers"

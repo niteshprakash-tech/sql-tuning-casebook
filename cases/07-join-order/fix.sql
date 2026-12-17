@@ -1,0 +1,1 @@
+-- No database change: the fix is to let the planner choose the join order.

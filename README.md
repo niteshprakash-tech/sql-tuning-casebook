@@ -30,7 +30,10 @@ Needs Python 3.10+ and an empty PostgreSQL database. Loading replaces the
 docker run -d --name casebook -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=casebook postgres:16
 pip install -e '.[dev]'
 pytest                                # loads a small data set and runs the tests
-python -m sql_tuning_casebook.data    # loads the full data set (300,000 transactions)
+casebook load                         # loads the full data set (300,000 transactions)
+casebook list                         # shows the ten cases
+casebook run 1 8                      # measures two of them; no numbers means all
+casebook run --report report.md       # also writes the SQL and plans as Markdown
 ```
 
 Set `CASEBOOK_DSN` to use a different database.

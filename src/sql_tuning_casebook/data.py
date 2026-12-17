@@ -11,7 +11,6 @@ Two properties are deliberate because the cases depend on them:
 
 from __future__ import annotations
 
-import argparse
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -19,8 +18,6 @@ from importlib.resources import files
 from random import Random
 
 import psycopg
-
-from .db import connect
 
 START = datetime(2025, 1, 1)
 DAYS = 365
@@ -123,16 +120,3 @@ def load(conn: psycopg.Connection, scale: Scale = FULL, seed: int = 2026) -> Non
             conn.execute(f"VACUUM (ANALYZE) casebook.{table}")
     finally:
         conn.autocommit = previous
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Load the synthetic base data")
-    parser.add_argument("--small", action="store_true", help="a tenth of the rows")
-    scale = SMALL if parser.parse_args().small else FULL
-    with connect() as conn:
-        load(conn, scale)
-    print(f"Loaded {scale}")
-
-
-if __name__ == "__main__":
-    main()

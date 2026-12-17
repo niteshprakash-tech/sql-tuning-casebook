@@ -15,6 +15,9 @@ dependencies = ["psycopg[binary]>=3.1"]
 [project.optional-dependencies]
 dev = ["pytest>=7"]
 
+[project.scripts]
+casebook = "sql_tuning_casebook.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

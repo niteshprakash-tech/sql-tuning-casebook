@@ -36,3 +36,8 @@ jobs:
         run: pip install -e '.[dev]'
       - name: Run tests
         run: pytest -v
+      - name: Run every case from the command line
+        run: |
+          casebook load --small
+          casebook run --report report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"

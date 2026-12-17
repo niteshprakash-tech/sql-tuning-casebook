@@ -121,3 +121,55 @@ def test_flat_join_starts_from_the_selective_table(run):
     assert all(n["Actual Rows"] < 100 for n in result.after.nodes())
     first_scan = next(n for n in result.after.nodes() if "Relation Name" in n)
     assert first_scan["Relation Name"] == "customers"
+
+
+def test_fresh_statistics_correct_the_estimate_and_the_join(run):
+    result = run("08-stale-statistics")
+    before = nodes_of_type(result.before, "Nested Loop")[0]
+    assert before["Plan Rows"] == 1 and before["Actual Rows"] == 300
+    assert nodes_of_type(result.after, "Nested Loop") == []
+    for table in ("settlement_sent", "settlement_reply"):
+        scan = next(n for n in result.after.nodes() if n.get("Relation Name") == table)
+        assert 150 < scan["Plan Rows"] < 600  # 300 rows were loaded for the day
+
+
+def test_statistics_case_changes_only_the_statistics():
+    case = load_case(ROOT / "08-stale-statistics")
+    assert case.before == case.after
+
+
+def test_trigram_index_serves_a_leading_wildcard(run):
+    result = run("09-leading-wildcard")
+    assert result.before.node_types() == ["Seq Scan"]  # the B-tree exists but is unusable
+    assert result.after.index_names() == {"txn_narration_trgm_ix"}
+
+
+def test_plain_index_is_enough_for_a_prefix_search(conn):
+    conn.execute(load_case(ROOT / "09-leading-wildcard").setup)
+    plan = conn.execute(
+        "EXPLAIN (FORMAT JSON) SELECT txn_id FROM transactions WHERE narration LIKE 'NEFT/482915%'"
+    ).fetchone()[0][0]["Plan"]
+    assert "txn_narration_prefix_ix" in str(plan)
+
+
+def test_offset_reads_the_skipped_rows_and_keyset_does_not(run):
+    result = run("10-deep-pagination")
+    assert nodes_of_type(result.before, "Index Scan")[0]["Actual Rows"] == 20_020
+    assert nodes_of_type(result.after, "Index Scan")[0]["Actual Rows"] == 20
+
+
+def test_keyset_with_tie_breaker_visits_every_row_once(conn):
+    """branch_id repeats, so account_id is needed to continue inside a branch."""
+    expected = conn.execute(
+        "SELECT branch_id, account_id FROM accounts ORDER BY branch_id, account_id"
+    ).fetchall()
+    page_sql = """
+        SELECT branch_id, account_id FROM accounts
+        WHERE (branch_id, account_id) > (%s, %s)
+        ORDER BY branch_id, account_id LIMIT 250
+    """
+    seen, last = [], (0, 0)
+    while page := conn.execute(page_sql, last).fetchall():
+        seen += page
+        last = page[-1]
+    assert seen == expected

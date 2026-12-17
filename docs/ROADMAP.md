@@ -8,6 +8,6 @@ Target completion: 2026-12-18
 - [x] GitHub Actions CI: PostgreSQL service container, run pytest
 - [x] Cases 4-5: OR vs UNION, partition pruning (with tests)
 - [x] Cases 6-7: N+1 queries, join order (with tests)
-- [ ] Cases 8-10: stale statistics, leading-wildcard LIKE, deep pagination (with tests)
+- [x] Cases 8-10: stale statistics, leading-wildcard LIKE, deep pagination (with tests)
 - [ ] CLI (`casebook list`, `casebook run`) and a Markdown before/after report
 - [ ] README: summary, quick start, sample output, layout, tests, why I built it

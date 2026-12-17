@@ -1,0 +1,1 @@
+-- Nothing to change: the primary key already gives the sort order.

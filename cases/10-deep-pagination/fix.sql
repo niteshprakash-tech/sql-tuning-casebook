@@ -1,0 +1,1 @@
+-- No database change: the client sends the last key it saw instead of a page number.
